@@ -1,10 +1,9 @@
 ---
 title: LLM inference
 summary: >-
-  LLM inference covers how language models generate tokens from a prompt —
-  spanning hardware constraints, serving architecture, caching strategies,
-  quantization, routing, and cost — and has become its own engineering
-  discipline as scale and cost pressures intensify.
+  LLM inference covers the full stack of serving a trained language model:
+  memory management, quantization, caching, batching, and routing decisions that
+  determine speed, cost, and quality at generation time.
 sources:
   - 2026-04/2026-04-24t093356-unsloth
   - >-
@@ -36,12 +35,12 @@ sources:
     2026-06/2026-06-22t165934-the-token-compression-illusion-why-im-skeptical-of-rtk
   - 2026-08/2026-08-01t221438-in-house-llm-serving-at-netflix
   - 2026-08/2026-08-29t224355-how-llms-actually-work
-compiled_at: '2026-07-09T23:24:32.534Z'
+compiled_at: '2026-12-15T13:53:49.120Z'
 compiled_with: claude-sonnet-4-6
 compile_cost:
   usage:
-    input_tokens: 5481
-    output_tokens: 1219
+    input_tokens: 5814
+    output_tokens: 1167
     cache_creation_input_tokens: 0
     cache_read_input_tokens: 0
   model: claude-sonnet-4-6
@@ -52,17 +51,16 @@ compile_cost:
     cache_read_per_million: 0.3
     cache_write_5m_per_million: 3.75
     priced_at: '2026-04-30'
-  cost_usd: 0.034728
-last_source_added: '2026-08-30T05:43:55.936Z'
+  cost_usd: 0.034947
 ---
-LLM inference is the process of running a trained language model to generate output given an input prompt. At the hardware level, the bottleneck is VRAM: a model's weights, the KV cache, and activation overhead must all fit on the available GPU. Tools like [CanItRun](/reading/2026-04/2026-04-29t173553-canitrun-can-my-gpu-run-this-llm) make this concrete, calculating compatible quantization levels and estimated tokens-per-second for a given GPU and model combination.
+Inference is the phase where a trained model actually generates tokens, and the engineering choices made here determine almost everything users experience: latency, throughput, and the per-token cost that shapes business viability. [How LLMs Actually Work](https://www.0xkato.xyz/how-llms-actually-work/) provides a foundation by walking through tokenization, attention, and the KV cache as the core data structure inference revolves around. The KV cache stores computed attention states so the model avoids reprocessing the same context on every forward pass.
 
-Quantization is one of the primary levers for fitting larger models into constrained hardware. [Unsloth](/reading/2026-04/2026-04-24t093356-unsloth) applies custom kernels to achieve up to 30x faster throughput and 90% less memory than FlashAttention 2, supporting FP8 and LoRA workflows. [oobabooga/textgen](/reading/2026-05/2026-05-05t071908-oobaboogatextgen) exposes multiple backends including GGUF/llama.cpp for fully offline local serving. The critical assessment in [Friends Don't Let Friends Use Ollama](/reading/2026-05/2026-05-05t071447-friends-dont-let-friends-use-ollama) argues that Ollama, while popular, delivers inferior inference performance compared to llama.cpp directly and obscures that dependency behind a proprietary layer.
+The most direct lever on inference cost is what you do with that cache. [How to Cut LLM Inference Costs with KV Caching](https://blog.everpuredata.com/purely-technical/cut-llm-inference-costs-with-kv-caching/) argues for treating the KV cache as a persistent shared asset loaded via RDMA, cutting prefill costs up to 20x. [Maximizing LLM Efficiency: Granular-Prompt Caching with Pure KVA](https://blog.everpuredata.com/purely-technical/llm-efficiency-granular-prompt-caching-pure-kva/) extends this by segmenting prompts into reusable chunks so only changed tokens get processed, reducing time-to-first-token in RAG workloads. [20x Faster Inference with the First KV Cache for S3 and NFS](https://blog.everpuredata.com/purely-technical/20x-faster-inference-first-kv-cache-for-s3-and-nfs/) describes persisting those attention states across sessions on commodity NFS and S3 storage without changing model architecture.
 
-At the serving level, the KV cache is the most consequential optimization target. Recomputing attention states on every request is expensive; persisting and reusing them is not. Everpure's engineering posts show two complementary approaches: [injecting cached attention states from fast NFS/S3 storage via RDMA](/reading/2026-05/2026-05-20t073157-20x-faster-inference-with-the-first-kv-cache-for-s3-and-nfs) for up to 20x faster inference, and [granular-prompt caching](/reading/2026-05/2026-05-20t073144-maximizing-llm-efficiency-granular-prompt-caching-with-pure) that segments prompts into reusable chunks so only changed tokens are processed. A complementary piece on [KV caching strategy](/reading/2026-05/2026-05-20t073125-how-to-cut-llm-inference-costs-with-kv-caching) frames the cache as a shared data asset that can cut prefill costs by up to 20x in enterprise deployments.
+Beyond caching, inference engineering encompasses quantization, speculative decoding, parallelism strategies, and prefill/decode disaggregation. [What is Inference Engineering?](https://newsletter.pragmaticengineer.com/p/what-is-inference-engineering) surveys these techniques and frames inference as a distinct engineering discipline, not just a deployment detail. [Unsloth](https://unsloth.ai/) targets the local end of this spectrum with custom kernels that cut memory 90% versus FlashAttention 2. [CanItRun](https://canitrun.dev/) makes the memory math accessible by calculating whether a given GPU's VRAM can fit a model at various quantization levels, estimating tokens per second from weights, KV cache, and activation overhead.
 
-Token-level compression is a related but distinct approach. [headroom](/reading/2026-06/2026-06-20t145835-chopratejasheadroom) compresses tool outputs and RAG chunks before they reach the model, claiming 60-95% token reduction. A skeptical counterpoint on [RTK's token compression claims](/reading/2026-06/2026-06-22t165934-the-token-compression-illusion-why-im-skeptical-of-rtk) argues that compression metrics without task-accuracy benchmarks are vanity numbers and that stripping content risks silent data loss in agent pipelines.
+At scale, Netflix chose vLLM over TensorRT-LLM for its in-house serving stack, citing deployment flexibility, and built OpenAI-compatible APIs with batched constrained decoding on top [In-House LLM Serving at Netflix](https://netflixtechblog.com/in-house-llm-serving-at-netflix-a5a8e799ea2c). The choice of inference backend matters: [Friends Don't Let Friends Use Ollama](https://sleepingrobots.com/dreams/stop-using-ollama/) argues that Ollama ships inferior performance versus llama.cpp directly. [oobabooga/textgen](https://github.com/oobabooga/textgen) offers a local alternative with pluggable backends, OpenAI-compatible API, and LoRA support.
 
-At the API and routing layer, inference is increasingly a dispatch problem. [DigitalOcean's Inference Router](/reading/2026-06/2026-06-21t192306-how-we-built-digitalocean-inference-router) uses a 30B MoE model to match each request to the best-fit model for cost, latency, or quality. [Arch-Router](/reading/2026-06/2026-06-21t192506-arch-router-aligning-llm-routing-with-human-preferences) achieves similar alignment with a compact 1.5B model trained on human preferences, requiring no retraining when new models are added. The [AI model pricing war](/reading/2026-05/2026-05-31t072101-the-ai-model-pricing-war-is-here-and-your-margins-depend-on) adds economic urgency: a 75x spread between the cheapest and most expensive frontier APIs means routing and provider-agnostic architecture directly determine margin.
+Routing is increasingly part of the inference stack. DigitalOcean's Inference Router uses a 30B MoE model to match requests to the best available model for cost, latency, or quality [How We Built DigitalOcean Inference Router](https://www.digitalocean.com/blog/inference-router-architecture). [Arch-Router](https://arxiv.org/abs/2506.16655) takes a lighter approach, using a 1.5B model to map queries to user-defined domains without retraining when new models are added.
 
-[Inference Engineering as a discipline](/reading/2026-06/2026-06-21t130559-what-is-inference-engineering) encompasses all of this: quantization, speculative decoding, caching, parallelism, and disaggregation. Reasoning budget also matters; a benchmark of [Claude Opus 4.7 across five effort levels](/reading/2026-05/2026-05-14t190300-opus-47-low-vs-medium-vs-high-vs-xhigh-vs-max-the-reasoning) found a non-monotonic curve where medium effort outperformed higher settings on both quality and cost, suggesting that more compute at inference time is not always better.
+Token count directly controls inference cost, which makes compression a live optimization target. [headroom](https://github.com/chopratejas/headroom) claims 60-95% reductions by compressing tool outputs before they reach the model, though [The Token Compression Illusion](https://mroczek.dev/articles/the-token-compression-illusion-why-im-skeptical-of-rtk/) pushes back on similar claims, noting that stripping output without task-accuracy benchmarks risks silent data loss in agent pipelines. The pricing environment surrounding these decisions has shifted sharply: a 75x spread between the cheapest and most expensive frontier models now exists [The AI Model Pricing War Is Here](https://superframeworks.com/articles/ai-model-pricing-war-indie-hackers), making provider-agnostic design and inference-aware cost modeling baseline engineering hygiene.

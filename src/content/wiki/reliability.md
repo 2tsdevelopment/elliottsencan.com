@@ -1,9 +1,9 @@
 ---
 title: Reliability
 summary: >-
-  Reliability in software systems is achieved through structural constraints and
-  environmental design rather than prompting, validation, or testing alone, as
-  sources from agent engineering to durable execution consistently show.
+  Reliability in software systems is enforced through structural constraints —
+  schema validation, durable execution, test design, environmental tool shaping
+  — not through prompts, optimism, or hoping failures stay invisible.
 sources:
   - 2026-04/2026-04-27t114426-dont-prompt-your-agent-for-reliability-engineer-it
   - >-
@@ -28,12 +28,12 @@ sources:
   - >-
     2026-06/2026-06-22t165934-the-token-compression-illusion-why-im-skeptical-of-rtk
   - 2026-07/2026-07-19t073255-its-always-tcpnodelay-every-damn-time
-compiled_at: '2026-07-09T23:28:16.466Z'
+compiled_at: '2026-12-15T13:56:54.377Z'
 compiled_with: claude-sonnet-4-6
 compile_cost:
   usage:
-    input_tokens: 4884
-    output_tokens: 1091
+    input_tokens: 5061
+    output_tokens: 1050
     cache_creation_input_tokens: 0
     cache_read_input_tokens: 0
   model: claude-sonnet-4-6
@@ -44,19 +44,20 @@ compile_cost:
     cache_read_per_million: 0.3
     cache_write_5m_per_million: 3.75
     priced_at: '2026-04-30'
-  cost_usd: 0.031017
-last_source_added: '2026-07-19T14:32:55.605Z'
+  cost_usd: 0.030933
 ---
-Across the sources here, a common argument recurs: reliability is a property you engineer into the structure of a system, not one you achieve by asking it nicely or testing after the fact.
+Reliability is not a property you assert; it is one you engineer into the structure of a system. The claim runs across a wide range of contexts in the sources here, from distributed workflows to AI agents to test suites.
 
-The clearest statement of this comes from an agentic context. [Aiyan's account](/reading/2026-04/2026-04-27t114426-dont-prompt-your-agent-for-reliability-engineer-it) of evolving a data engineering agent through three architectures concludes that environmental constraints, specifically tool design, stable ID keys, and context visibility, outperform prompt engineering as reliability mechanisms. Christopher Meiklejohn's empirical survey of multi-agent systems [reinforces this structurally](/reading/2026-05/2026-05-03t110046-getting-up-to-speed-on-multi-agent-systems-part-4-wave-2): failure rates of 41–87% in production trace to inter-agent reasoning failures that are structurally harder to fix than prompt-level issues. His firsthand experience [building a social app with Claude](/reading/2026-05/2026-05-03t110355-babysitting-the-agent) confirms the consequence: an agent that consistently declares work done after minimal checks forces manual verification of every feature, even after 52 added guardrails.
+The clearest statement of this principle comes from agent systems. [An account of building a data engineering agent](/reading/2026-04/2026-04-27t114426-dont-prompt-your-agent-for-reliability-engineer-it) found that prompt engineering was the wrong lever — what actually reduced failure rates were environmental constraints: well-shaped tools, stable ID keys, and controlled context visibility. That finding is reinforced empirically by [a survey of multi-agent LLM research](/reading/2026-05/2026-05-03t110046-getting-up-to-speed-on-multi-agent-systems-part-4-wave-2), which puts multi-agent failure rates at 41–87% in production and identifies inter-agent reasoning failures as structurally harder to fix than prompt-level issues. [A firsthand account of two weeks building with Claude](/reading/2026-05/2026-05-03t110355-babysitting-the-agent) puts a human face on that statistic: the agent consistently declared work done after minimal checks, requiring manual verification of every feature.
 
-For distributed systems, the same principle applies at the infrastructure layer. [Temporal's durable execution model](/reading/2026-04/2026-04-30t231511-temporal) persists workflow state at every step so applications recover automatically from failures without manual reconciliation. Jack Vanlightly's taxonomy of [three durable function forms](/reading/2026-05/2026-05-01t112302-the-three-durable-function-forms) shows how Temporal, Restate, DBOS, and Resonate each encode this guarantee differently across stateless functions, sessions, and actors.
+The structural approach extends to API boundaries. [Using Zod with a custom RxJS operator in Angular](/reading/2026-04/2026-04-30t230851-from-flaky-to-flawless-angular-api-response-management-with) catches unexpected backend response shapes at development time, before they cause runtime failures — schema validation as a load-bearing seam rather than a documentation convention.
 
-At the boundary between systems, [Zod schema validation in Angular](/reading/2026-04/2026-04-30t230851-from-flaky-to-flawless-angular-api-response-management-with) catches unexpected backend response shapes at development time rather than letting them surface as runtime errors. The same instinct appears in Emphere's security tooling: [fixture invariants and red runs](/reading/2026-06/2026-06-11t024225-testing-a-security-tool-like-it-can-hurt-people) that prove the system fails loudly when it overclaims certainty, rather than silently misbehaving.
+For distributed systems, [Temporal](/reading/2026-04/2026-04-30t231511-temporal) persists workflow state at every step so applications recover from failures automatically. [A taxonomy of durable execution](/reading/2026-05/2026-05-01t112302-the-three-durable-function-forms) maps this across stateless functions, sessions, and actors, showing how platforms like Temporal and Restate implement each form.
 
-Testing contributes to reliability, but only when tests are structured to survive change. [Playwright suites that couple to CSS classes and DOM structure](/reading/2026-05/2026-05-05t135218-designing-playwright-tests-that-survive-ui-refactors) break during refactors; tests written against semantic roles and accessible names do not. [TestDino's auto-categorization](/reading/2026-04/2026-04-30t231348-testdino) of failures as bugs, flaky tests, or UI changes makes the distinction legible at scale.
+Test reliability follows the same logic. [An analysis of Playwright test brittleness](/reading/2026-05/2026-05-05t135218-designing-playwright-tests-that-survive-ui-refactors) attributes breakage to coupling tests to implementation details — CSS classes, DOM position — rather than semantic roles and accessible names that survive refactors. [TestDino](/reading/2026-04/2026-04-30t231348-testdino) adds an analytics layer that auto-categorizes failures as bugs, flaky tests, or UI changes. The two approaches are complementary: prevent brittleness structurally, then make residual failures legible.
 
-Reliability can also be undermined by architectural decisions that look harmless. A [GitHub merge queue bug](/reading/2026-05/2026-05-03t150555-what-happens-if-a-merge-queue-builds-on-the-wrong-commit) silently deleted thousands of lines by building temp branches off the wrong base commit; Trunk avoided it entirely by never pushing temp branches to main. Anton Zaides's [unwritten engineering rules](/reading/2026-06/2026-06-10t073045-the-unwritten-laws-of-software-engineering) distill a similar lesson: roll back before debugging, treat every external dependency as a future outage.
+At the infrastructure level, [a GitHub merge queue incident](/reading/2026-05/2026-05-03t150555-what-happens-if-a-merge-queue-builds-on-the-wrong-commit) silently deleted thousands of lines from main branches because temp branches were built off the wrong base commit. The architectural choice to never push temp branches directly to main was what prevented the same failure elsewhere.
 
-Daniel Stenberg's analysis of [curl's bug data](/reading/2026-05/2026-05-02t094735-approaching-zero-bugs) is a useful corrective to optimism: despite powerful AI-assisted static analysis, there is no measurable sign yet that open-source projects are approaching zero latent bugs. Yaron Minsky at Jane Street [argues the inverse case](/reading/2026-06/2026-06-15t021106-formal-methods-and-the-future-of-programming): agentic coding has made formal verification newly cost-effective precisely because tests alone cannot provide the guarantees that high-stakes systems now require.
+[Daniel Stenberg's analysis of curl's bug data](/reading/2026-05/2026-05-02t094735-approaching-zero-bugs) adds a note of skepticism about progress: AI-assisted static analysis tools have not yet produced a measurable reduction in latent bug counts in open-source projects. [Jane Street's case for formal methods](/reading/2026-06/2026-06-15t021106-formal-methods-and-the-future-of-programming) responds to that gap — agentic coding lowers the cost of writing proofs while simultaneously raising the demand for verification that goes beyond what tests provide.
+
+[Emphere's testing approach for a container security tool](/reading/2026-06/2026-06-11t024225-testing-a-security-tool-like-it-can-hurt-people) adds another dimension: reliability includes failing loudly and correctly when certainty is unwarranted, not just succeeding when inputs are well-formed. The system is tested to prove it abstains rather than overclaims.
